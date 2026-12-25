@@ -25,9 +25,19 @@ Bugs these tests found, now fixed:
 - `Compact` left overwritten versions behind in the deepest level.
 - Closing a database after a disk error marked the log as complete.
 
+## Milestone 2: network server (done)
+
+- `kvd` serves a subset of the Redis protocol, with pipelining and an orderly
+  end on SIGTERM. `kvctl` sends commands and verifies a database.
+- [docs/protocol.md](docs/protocol.md) lists the commands and what a reply
+  promises.
+
+Tested: every command and its errors, long pipelines, many clients at once,
+size limits, an HTTP request to the port, shutdown under load; a fuzz test of the
+parser; by hand with `redis-cli` and `redis-benchmark`.
+
 ## Next
 
-- Network server and command-line tool.
 - Kill tests with the real program.
 - Benchmarks.
 - Guide to how it works.

@@ -87,3 +87,20 @@ database code runs on it through a small interface, `internal/vfs`.
 
 It is deliberately harsher than ext4. The tests also run on simulated disks that
 ignore syncs and must fail there; otherwise passing would prove nothing.
+
+## 10. The Redis protocol instead of a new one
+
+The protocol is documented, simple to parse and binary safe. More important, it
+comes with clients that were written by other people: `redis-cli` and
+`redis-benchmark` check the server without sharing any of its code or its
+mistakes, and the same benchmark program can run against Redis itself.
+
+Given up: the protocol has no built-in message numbers, so replies must come back
+in the order of the commands.
+
+## 11. Replies to writes are held back, not the commands
+
+A session carries out commands as they arrive and collects the replies. Before
+anything is sent, it waits once until all writes so far are durable. A pipeline
+of 1000 writes therefore costs a few syncs instead of 1000. A read that follows a
+write in the same pipeline waits first, so a client always sees its own writes.

@@ -465,14 +465,17 @@ func (tx *Tx) Delete(key []byte) {
 // written. fn should be quick, because all other writes wait for it, and must
 // not call methods of the DB that write.
 func (db *DB) Update(fn func(tx *Tx) error) error {
-	seq, err := db.update(fn)
+	seq, err := db.UpdateAsync(fn)
 	if err != nil {
 		return err
 	}
 	return db.WaitDurable(seq)
 }
 
-func (db *DB) update(fn func(tx *Tx) error) (uint64, error) {
+// UpdateAsync is Update without the wait for the disk. Nothing that fn has read
+// or decided may be passed on until WaitDurable returns nil for the returned
+// number, also if fn has written nothing.
+func (db *DB) UpdateAsync(fn func(tx *Tx) error) (seq uint64, err error) {
 	db.commitMu.Lock()
 	defer db.commitMu.Unlock()
 	if err := db.writable(); err != nil {
