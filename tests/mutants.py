@@ -54,6 +54,13 @@ MUTANTS = {
         "internal/wal/wal.go",
         "		r.payloadOK = base.CRC(salt, r.payload) == binary.LittleEndian.Uint32(h[12:])",
         "		r.payloadOK = true"),
+    "swap reads outside its transaction": (
+        "internal/server/commands.go",
+        "	n := int64(0)\n	return c.update(func(tx *kv.Tx) error {\n		v, exists, err := tx.Get(args[0])\n		if err == nil && exists && bytes",
+        "	n := int64(0)\n	v, exists, err := c.s.db.Get(args[0])\n	return c.update(func(tx *kv.Tx) error {\n		if err == nil && exists && bytes"),
+    "backup manifest is saved before its files are": (
+        "kv/backup.go",
+        "	if err := db.fs.SyncDir(dir); err != nil {\n		return err\n	}\n", ""),
     "deletes are dropped too early": (
         "kv/compact.go",
         "k.Kind == base.Delete && deeper != nil && !deeper(k.User)", "k.Kind == base.Delete && deeper != nil"),

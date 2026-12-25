@@ -80,10 +80,34 @@ middle of a call. The simulated disk does.
 - **Concurrent writers and a cut**, with the order of acknowledgements recorded.
 - **Against a map.** Random operations, snapshots, iterators, compactions and
   restarts are compared with a plain sorted map.
+- **Backups.** The power is cut after every operation of a backup. What is left must either be
+  refused or be complete, and the database itself must be untouched.
 - **Damage.** Every flipped bit of a closed log and every changed byte of a table
   or manifest must be reported, never returned as data.
 - **Fuzzing** of the readers for logs, tables and network commands
   (`go test -fuzz FuzzRead ./internal/wal`, and so on).
+
+## The order of operations between clients
+
+In the crash tests each connection has its own keys. `tests/linear` does the opposite: eight
+clients read, write, delete and swap the same four keys on the real server, which is killed
+eight times on the way. All commands and replies are recorded with their start and end.
+A checker then looks for one order of all operations that fits every reply and in which
+no operation starts before another that had already ended (*linearizability*). A
+command without a reply may have happened or not, but only before the restart.
+
+The checker is compared with a plain search through all orders on 20,000 small random histories.
+Its first run reported two errors. They were in the test, which had assumed
+that comparing a missing key with an empty value succeeds; the documentation of `CAS` now says that it
+does not.
+
+## The status page
+
+`tests/page.py` opens the page in a real browser engine (Chromium 102, as packaged by Ubuntu) at
+1280, 390 and 320 pixels width, light and dark. It checks that nothing is cut off or wider than
+the window, that the figures move under load, the tooltip, the table view, the message when the server is gone,
+and that there are no errors in the console. It saves pictures, which were also looked at.
+Not tested: Firefox, Safari, a real phone, a screen reader.
 
 ## Do the tests notice bugs?
 
@@ -115,6 +139,7 @@ go test ./...                # everything on the simulated disk
 go test -race -short ./...   # with the race detector
 sudo tests/crash.sh          # all crash tests of the server, about 10 minutes
 sudo tests/mutants.py        # the table above
+/usr/bin/python3 tests/page.py shots   # needs the package python3-pyqt6.qtwebengine
 ```
 
 The output of the last full run is in [`results/crash.txt`](../results/crash.txt).

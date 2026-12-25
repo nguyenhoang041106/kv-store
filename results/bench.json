@@ -1,0 +1,853 @@
+{
+ "machine": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cpus": 4,
+  "memory_mb": 16087,
+  "kernel": "6.18.44-fc-v5705",
+  "file_system": "ext4 rw,relatime,discard,nobarrier,no_prefetch_block_bitmaps,resv_strict,resuid=65534,resgid=65534",
+  "go": "go1.27.5",
+  "redis": "v=7.0.15",
+  "median_fdatasync_ms": 0.093,
+  "date": "2026-12-25"
+ },
+ "always": [
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "load",
+   "clients": 50,
+   "pipeline": 100,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    259760,
+    218941,
+    231924,
+    248025,
+    217821
+   ],
+   "ops_per_second": 231924.441,
+   "p50_ms": 17.423,
+   "p99_ms": 70.934,
+   "p999_ms": 97.133,
+   "max_ms": 121.266,
+   "cpu_us": 0
+  },
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "set",
+   "clients": 1,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    4990,
+    5003,
+    3960,
+    4796,
+    4207
+   ],
+   "ops_per_second": 4796,
+   "p50_ms": 0.16,
+   "p99_ms": 0.839,
+   "p999_ms": 4.139,
+   "max_ms": 7.533,
+   "cpu_us": 154.69
+  },
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    55892,
+    52403,
+    53462,
+    54070,
+    52490
+   ],
+   "ops_per_second": 53462.5,
+   "p50_ms": 0.842,
+   "p99_ms": 3.334,
+   "p999_ms": 7.446,
+   "max_ms": 13.254,
+   "cpu_us": 31.066
+  },
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 16,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    214720,
+    197944,
+    189592,
+    200176,
+    185872
+   ],
+   "ops_per_second": 197944,
+   "p50_ms": 3.327,
+   "p99_ms": 15.066,
+   "p999_ms": 23.475,
+   "max_ms": 27.5,
+   "cpu_us": 9.632
+  },
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "get",
+   "clients": 1,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    20702,
+    17590,
+    18622,
+    19200,
+    17333
+   ],
+   "ops_per_second": 18622,
+   "p50_ms": 0.051,
+   "p99_ms": 0.103,
+   "p999_ms": 0.331,
+   "max_ms": 5.539,
+   "cpu_us": 44.734
+  },
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "get",
+   "clients": 50,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    132082,
+    107543,
+    112611,
+    122668,
+    108302
+   ],
+   "ops_per_second": 112611,
+   "p50_ms": 0.317,
+   "p99_ms": 3.027,
+   "p999_ms": 6.316,
+   "max_ms": 12.996,
+   "cpu_us": 18.828
+  },
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "get",
+   "clients": 50,
+   "pipeline": 16,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    376368,
+    313624,
+    348304,
+    312272,
+    333472
+   ],
+   "ops_per_second": 333472,
+   "p50_ms": 1.702,
+   "p99_ms": 14.741,
+   "p999_ms": 23.785,
+   "max_ms": 37.5,
+   "cpu_us": 8.813
+  },
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "mixed",
+   "clients": 50,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    80723,
+    63936,
+    61640,
+    64406,
+    62575
+   ],
+   "ops_per_second": 63935.5,
+   "p50_ms": 0.596,
+   "p99_ms": 4.847,
+   "p999_ms": 8.992,
+   "max_ms": 14.315,
+   "cpu_us": 29.309
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "load",
+   "clients": 50,
+   "pipeline": 100,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    499575,
+    415261,
+    436455,
+    379650,
+    408298
+   ],
+   "ops_per_second": 415261.208,
+   "p50_ms": 10.55,
+   "p99_ms": 25.824,
+   "p999_ms": 36.369,
+   "max_ms": 36.614,
+   "cpu_us": 0
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "set",
+   "clients": 1,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    5204,
+    4346,
+    4175,
+    3334,
+    4312
+   ],
+   "ops_per_second": 4311.5,
+   "p50_ms": 0.177,
+   "p99_ms": 0.979,
+   "p999_ms": 2.687,
+   "max_ms": 3.948,
+   "cpu_us": 74.623
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    72604,
+    48291,
+    59832,
+    42138,
+    48032
+   ],
+   "ops_per_second": 48291,
+   "p50_ms": 0.912,
+   "p99_ms": 2.412,
+   "p999_ms": 4.261,
+   "max_ms": 5.739,
+   "cpu_us": 11.704
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 16,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    268560,
+    235768,
+    251344,
+    225856,
+    251472
+   ],
+   "ops_per_second": 251344,
+   "p50_ms": 3.082,
+   "p99_ms": 6.238,
+   "p999_ms": 9.859,
+   "max_ms": 11.656,
+   "cpu_us": 2.993
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "get",
+   "clients": 1,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    26086,
+    23462,
+    23410,
+    26440,
+    25682
+   ],
+   "ops_per_second": 25682,
+   "p50_ms": 0.036,
+   "p99_ms": 0.074,
+   "p999_ms": 0.23,
+   "max_ms": 2.784,
+   "cpu_us": 19.834
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "get",
+   "clients": 50,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    170726,
+    152706,
+    146784,
+    163684,
+    154302
+   ],
+   "ops_per_second": 154302,
+   "p50_ms": 0.305,
+   "p99_ms": 0.735,
+   "p999_ms": 1.451,
+   "max_ms": 5.891,
+   "cpu_us": 6.255
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "get",
+   "clients": 50,
+   "pipeline": 16,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    631584,
+    549200,
+    458120,
+    620968,
+    503440
+   ],
+   "ops_per_second": 549200,
+   "p50_ms": 1.389,
+   "p99_ms": 2.349,
+   "p999_ms": 3.1,
+   "max_ms": 6.101,
+   "cpu_us": 1.805
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "mixed",
+   "clients": 50,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    66992,
+    58462,
+    55911,
+    58957,
+    55771
+   ],
+   "ops_per_second": 58461.5,
+   "p50_ms": 0.789,
+   "p99_ms": 2.472,
+   "p999_ms": 3.752,
+   "max_ms": 6.984,
+   "cpu_us": 10.265
+  }
+ ],
+ "interval": [
+  {
+   "server": "kvd",
+   "sync": "interval",
+   "op": "load",
+   "clients": 50,
+   "pipeline": 100,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    224285,
+    228331,
+    232345,
+    240592,
+    231431
+   ],
+   "ops_per_second": 231431.276,
+   "p50_ms": 17.382,
+   "p99_ms": 73.154,
+   "p999_ms": 99.97,
+   "max_ms": 150.365,
+   "cpu_us": 0
+  },
+  {
+   "server": "kvd",
+   "sync": "interval",
+   "op": "set",
+   "clients": 1,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    22339,
+    22899,
+    21828,
+    23446,
+    20328
+   ],
+   "ops_per_second": 22339,
+   "p50_ms": 0.041,
+   "p99_ms": 0.089,
+   "p999_ms": 0.432,
+   "max_ms": 5.684,
+   "cpu_us": 45.415
+  },
+  {
+   "server": "kvd",
+   "sync": "interval",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    109446,
+    117296,
+    118779,
+    112254,
+    109422
+   ],
+   "ops_per_second": 112254,
+   "p50_ms": 0.312,
+   "p99_ms": 2.562,
+   "p999_ms": 7.824,
+   "max_ms": 16.74,
+   "cpu_us": 17.92
+  },
+  {
+   "server": "kvd",
+   "sync": "interval",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 16,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    202184,
+    209416,
+    207616,
+    198224,
+    199808
+   ],
+   "ops_per_second": 202184,
+   "p50_ms": 2.009,
+   "p99_ms": 23.988,
+   "p999_ms": 36.965,
+   "max_ms": 58.465,
+   "cpu_us": 9.268
+  },
+  {
+   "server": "redis",
+   "sync": "interval",
+   "op": "load",
+   "clients": 50,
+   "pipeline": 100,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    643957,
+    501925,
+    663114,
+    704397,
+    604527
+   ],
+   "ops_per_second": 643956.561,
+   "p50_ms": 7.529,
+   "p99_ms": 13.773,
+   "p999_ms": 24.619,
+   "max_ms": 25.175,
+   "cpu_us": 0
+  },
+  {
+   "server": "redis",
+   "sync": "interval",
+   "op": "set",
+   "clients": 1,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    21360,
+    21250,
+    24111,
+    23852,
+    24053
+   ],
+   "ops_per_second": 23852,
+   "p50_ms": 0.038,
+   "p99_ms": 0.076,
+   "p999_ms": 0.282,
+   "max_ms": 2.285,
+   "cpu_us": 23.879
+  },
+  {
+   "server": "redis",
+   "sync": "interval",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 1,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    140626,
+    127999,
+    146472,
+    142014,
+    145836
+   ],
+   "ops_per_second": 142014.5,
+   "p50_ms": 0.339,
+   "p99_ms": 0.745,
+   "p999_ms": 1.23,
+   "max_ms": 5.36,
+   "cpu_us": 6.888
+  },
+  {
+   "server": "redis",
+   "sync": "interval",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 16,
+   "repeats": 5,
+   "slow_ms": 0,
+   "ops_all": [
+    334144,
+    398520,
+    365464,
+    404168,
+    377632
+   ],
+   "ops_per_second": 377632,
+   "p50_ms": 1.975,
+   "p99_ms": 5.004,
+   "p999_ms": 10.162,
+   "max_ms": 16.837,
+   "cpu_us": 2.637
+  }
+ ],
+ "slow": [
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "load",
+   "clients": 50,
+   "pipeline": 100,
+   "repeats": 3,
+   "slow_ms": 2,
+   "ops_all": [
+    283614,
+    293997,
+    299072
+   ],
+   "ops_per_second": 293996.701,
+   "p50_ms": 13.041,
+   "p99_ms": 41.905,
+   "p999_ms": 64.306,
+   "max_ms": 66.448,
+   "cpu_us": 0
+  },
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "set",
+   "clients": 1,
+   "pipeline": 1,
+   "repeats": 3,
+   "slow_ms": 2,
+   "ops_all": [
+    374,
+    370,
+    378
+   ],
+   "ops_per_second": 373.5,
+   "p50_ms": 2.641,
+   "p99_ms": 3.248,
+   "p999_ms": 3.944,
+   "max_ms": 4.116,
+   "cpu_us": 0
+  },
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 1,
+   "repeats": 3,
+   "slow_ms": 2,
+   "ops_all": [
+    9426,
+    9278,
+    9454
+   ],
+   "ops_per_second": 9426,
+   "p50_ms": 5.261,
+   "p99_ms": 7.246,
+   "p999_ms": 8.93,
+   "max_ms": 9.166,
+   "cpu_us": 0
+  },
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 16,
+   "repeats": 3,
+   "slow_ms": 2,
+   "ops_all": [
+    132032,
+    134984,
+    129992
+   ],
+   "ops_per_second": 132032,
+   "p50_ms": 5.638,
+   "p99_ms": 15.058,
+   "p999_ms": 18.817,
+   "max_ms": 20.209,
+   "cpu_us": 0
+  },
+  {
+   "server": "kvd",
+   "sync": "always",
+   "op": "set",
+   "clients": 200,
+   "pipeline": 1,
+   "repeats": 3,
+   "slow_ms": 2,
+   "ops_all": [
+    34722,
+    34359,
+    32688
+   ],
+   "ops_per_second": 34359,
+   "p50_ms": 5.738,
+   "p99_ms": 8.398,
+   "p999_ms": 18.583,
+   "max_ms": 19.326,
+   "cpu_us": 0
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "load",
+   "clients": 50,
+   "pipeline": 100,
+   "repeats": 3,
+   "slow_ms": 2,
+   "ops_all": [
+    387398,
+    414788,
+    380438
+   ],
+   "ops_per_second": 387397.804,
+   "p50_ms": 12.212,
+   "p99_ms": 18.135,
+   "p999_ms": 18.295,
+   "max_ms": 18.338,
+   "cpu_us": 0
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "set",
+   "clients": 1,
+   "pipeline": 1,
+   "repeats": 3,
+   "slow_ms": 2,
+   "ops_all": [
+    373,
+    376,
+    371
+   ],
+   "ops_per_second": 373,
+   "p50_ms": 2.646,
+   "p99_ms": 3.356,
+   "p999_ms": 4.472,
+   "max_ms": 4.518,
+   "cpu_us": 0
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 1,
+   "repeats": 3,
+   "slow_ms": 2,
+   "ops_all": [
+    9293,
+    9220,
+    8808
+   ],
+   "ops_per_second": 9220,
+   "p50_ms": 5.525,
+   "p99_ms": 6.387,
+   "p999_ms": 7.468,
+   "max_ms": 8.288,
+   "cpu_us": 0
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 16,
+   "repeats": 3,
+   "slow_ms": 2,
+   "ops_all": [
+    110576,
+    110624,
+    105512
+   ],
+   "ops_per_second": 110576,
+   "p50_ms": 7.213,
+   "p99_ms": 8.797,
+   "p999_ms": 9.824,
+   "max_ms": 9.923,
+   "cpu_us": 0
+  },
+  {
+   "server": "redis",
+   "sync": "always",
+   "op": "set",
+   "clients": 200,
+   "pipeline": 1,
+   "repeats": 3,
+   "slow_ms": 2,
+   "ops_all": [
+    43382,
+    44219,
+    43752
+   ],
+   "ops_per_second": 43751.5,
+   "p50_ms": 4.14,
+   "p99_ms": 8.413,
+   "p999_ms": 9.26,
+   "max_ms": 10.335,
+   "cpu_us": 0
+  }
+ ],
+ "recovery": [
+  {
+   "writes": 0,
+   "log_bytes": 32,
+   "ms": 7.5
+  },
+  {
+   "writes": 40000,
+   "log_bytes": 6240032,
+   "ms": 74.8
+  },
+  {
+   "writes": 80000,
+   "log_bytes": 12480032,
+   "ms": 173.0
+  }
+ ],
+ "big": [
+  {
+   "server": "kvd",
+   "load": 249041.6129326631,
+   "update": 201003.2,
+   "update_max_ms": 97.436185,
+   "get": 95688,
+   "get_p99_ms": 4.171866,
+   "memory": 250613760,
+   "user_bytes": 1170761584,
+   "write_amplification": 7.13,
+   "stalls": 0,
+   "stall_ms": 0,
+   "compactions": 139,
+   "disk": 713612014
+  },
+  {
+   "server": "redis",
+   "load": 550826.7905903755,
+   "update": 335075.2,
+   "update_max_ms": 26.822873,
+   "get": 146827.33333333334,
+   "get_p99_ms": 0.824272,
+   "memory": 906883072,
+   "disk": 1522291220
+  }
+ ],
+ "check": [
+  {
+   "server": "kvd",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 1,
+   "ops_all": [
+    53749,
+    51361,
+    50378,
+    48065,
+    45137
+   ],
+   "ops_per_second": 50378,
+   "p99_ms": 2.999
+  },
+  {
+   "server": "kvd",
+   "op": "get",
+   "clients": 50,
+   "pipeline": 1,
+   "ops_all": [
+    123877,
+    129157,
+    120809,
+    123457,
+    123191
+   ],
+   "ops_per_second": 123457,
+   "p99_ms": 1.007
+  },
+  {
+   "server": "redis",
+   "op": "set",
+   "clients": 50,
+   "pipeline": 1,
+   "ops_all": [
+    61595,
+    62637,
+    51125,
+    61312,
+    51600
+   ],
+   "ops_per_second": 61312,
+   "p99_ms": 1.967
+  },
+  {
+   "server": "redis",
+   "op": "get",
+   "clients": 50,
+   "pipeline": 1,
+   "ops_all": [
+    119832,
+    127105,
+    120882,
+    104521,
+    119868
+   ],
+   "ops_per_second": 119868,
+   "p99_ms": 0.551
+  }
+ ]
+}

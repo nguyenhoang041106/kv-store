@@ -51,7 +51,27 @@ The ext4 test first reported lost writes. That was a flaw in how it cut the
 power, not in the database; `tests/crash/sync_during_shutdown.py` shows it without
 a database. No bug in the database was found at this stage.
 
-## Next
+## Milestone 4: benchmarks (done)
 
-- Benchmarks.
-- Guide to how it works.
+- `kvbench` and `bench/run.py` measure kvd and Redis under the same promise.
+  Results, method and limits are in [docs/benchmarks.md](docs/benchmarks.md).
+- Writes to the log are now grouped in every sync mode. The first measurements had shown
+  that the relaxed mode was slower than the safe one.
+
+## Milestone 5: more on top of the core (done)
+
+- A read-only status page, checked in a real browser at desktop and phone widths.
+- Online backups that take milliseconds.
+- A test that lets clients fight over the same keys while the server is killed, and checks that
+  all replies fit one order.
+- Two more planted bugs for the tests, now twelve.
+
+## Milestone 6: guide (done)
+
+- [docs/how-it-works.md](docs/how-it-works.md) in plain language, with interview questions.
+- A tested example of how to use the package.
+
+## Not done, on purpose
+
+Replication, authentication, encryption, compression, expiry of keys, parallel compaction.
+[docs/decisions.md](docs/decisions.md) gives the reasons.

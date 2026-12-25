@@ -35,7 +35,7 @@ then a JSON object:
 
 - `format`: 1
 - `next_file`: higher than the number of every file in use
-- `log`: the oldest log that is still needed
+- `log`: the oldest log that is still needed, 0 in a backup that has none
 - `last_seq`: the newest sequence number that is stored in tables
 - `levels`: 7 lists of tables with `num`, `size`, `entries`, `deletes`, `old`
   (versions behind a newer one of the same key), and `smallest` and `largest` key

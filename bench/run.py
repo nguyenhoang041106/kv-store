@@ -10,7 +10,7 @@ the same commands from the same client (kvbench), and must keep the same promise
 Every measurement is repeated, the servers take turns, and the server is
 restarted with an empty directory for each repetition.
 
-usage: run.py [--repeat 5] [part ...]      parts: always interval slow recovery big
+usage: run.py [--repeat 5] [part ...]      parts: always interval slow recovery big check
 """
 
 import argparse
@@ -44,6 +44,11 @@ READS = [("get", 1, 1), ("get", 50, 1), ("get", 50, 16), ("mixed", 50, 1)]
 running = []
 
 
+def listening():
+    with socket.socket() as probe:
+        return probe.connect_ex(("127.0.0.1", PORT)) == 0
+
+
 class Server:
     def __init__(self, name, sync, directory, slow_ms=0, keep=False):
         self.name, self.dir = name, directory
@@ -58,9 +63,8 @@ class Server:
         if slow_ms:
             cmd = ["strace", "-f", "--seccomp-bpf", "-qq", "-o", "/dev/null", "-e", "trace=fdatasync,fsync",
                    "-e", "inject=fdatasync,fsync:delay_exit=%d" % (slow_ms * 1000)] + cmd
-        with socket.socket() as probe:
-            if probe.connect_ex(("127.0.0.1", PORT)) == 0:
-                raise SystemExit("port %d is in use" % PORT)
+        if listening():
+            raise SystemExit("port %d is in use" % PORT)
         self.log = open(directory + "/log", "ab")
         self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=self.log, start_new_session=True)
         running.append(self)
@@ -88,6 +92,9 @@ class Server:
     def stop(self, how=signal.SIGKILL):
         os.killpg(self.proc.pid, how)
         self.proc.wait()
+        end = time.time() + 10
+        while listening() and time.time() < end:  # with strace, the server itself may take a little longer to end
+            time.sleep(0.01)
         self.log.close()
         running.remove(self)
 
@@ -139,7 +146,7 @@ def compare(work, sync, works, repeat, seconds, slow_ms=0, keys=1000000):
 def recovery(work, repeat):
     """Kills kvd with a full log and measures how long the next start takes."""
     out = []
-    for keys in (0, 50000, 100000):
+    for keys in (0, 40000, 80000):  # a little later the memory table is full and is written out
         took = []
         for r in range(repeat):
             s = Server("kvd", "always", work)
@@ -186,6 +193,27 @@ def big(work):
     return out
 
 
+def check(work, repeat):
+    """The same with redis-benchmark, whose authors have no interest in kvd looking good."""
+    rows = {}
+    for r in range(repeat):
+        for name in ("kvd", "redis") if r % 2 == 0 else ("redis", "kvd"):
+            s = Server(name, "always", work)
+            for op, n in (("set", 200000), ("get", 400000)):
+                out = subprocess.run(["redis-benchmark", "-p", str(PORT), "-t", op, "-c", "50", "-n", str(n), "-d", "100", "-r", "1000000",
+                                      "--csv"], capture_output=True, text=True).stdout.strip().split("\n")[-1].replace('"', "").split(",")
+                if out[0].lower() != op:
+                    raise SystemExit("redis-benchmark: " + str(out))
+                rows.setdefault((name, op), []).append((float(out[1]), float(out[6])))
+            s.stop()
+    out = []
+    for (name, op), v in rows.items():
+        out.append(dict(server=name, op=op, clients=50, pipeline=1, ops_all=[round(x[0]) for x in v],
+                        ops_per_second=round(statistics.median(x[0] for x in v)), p99_ms=statistics.median(x[1] for x in v)))
+        print(out[-1], flush=True)
+    return out
+
+
 def machine(work):
     def sync_ms():
         fd = os.open(work + "/probe", os.O_CREAT | os.O_WRONLY)
@@ -217,7 +245,7 @@ def main():
     p.add_argument("--out", default=ROOT + "/results/bench.json")
     p.add_argument("parts", nargs="*", help="which parts to run; the others keep their old results")
     a = p.parse_args()
-    parts = a.parts or ["always", "interval", "slow", "recovery", "big"]
+    parts = a.parts or ["always", "interval", "slow", "recovery", "big", "check"]
     results = {}
     if os.path.exists(a.out):
         with open(a.out) as f:
@@ -236,6 +264,8 @@ def main():
             results["slow"] = compare(work, "always", WRITES + [("set", 200, 1)], min(a.repeat, 3), a.time, slow_ms=2, keys=100000)
         if "recovery" in parts:
             results["recovery"] = recovery(work, min(a.repeat, 3))
+        if "check" in parts:
+            results["check"] = check(work, a.repeat)
         if "big" in parts:
             results["big"] = big(work)
     finally:

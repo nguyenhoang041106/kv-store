@@ -26,7 +26,7 @@ one command up to 256 MiB.
 | `MGET key ...` | array of values, all read at one point in time |
 | `MSET key value ...` | `OK`; all or none of the writes survive a crash |
 | `INCR key`, `DECR key`, `INCRBY key n`, `DECRBY key n` | the new number |
-| `CAS key old new` | 1 if the key held `old` and now holds `new`, otherwise 0 |
+| `CAS key old new` | 1 if the key held `old` and now holds `new`, otherwise 0; a missing key never matches |
 | `RANGE start end [LIMIT n]` | array of key, value, key, value, ... in key order, from `start` (included) to `end` (excluded) |
 | `COMPACT` | `OK` when all tables have been merged into one level |
 | `BACKUP name` | `OK` when a copy of the database is in the directory `name` under the one given with `-backups` |
