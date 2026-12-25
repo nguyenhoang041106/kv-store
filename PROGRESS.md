@@ -36,8 +36,22 @@ Tested: every command and its errors, long pipelines, many clients at once,
 size limits, an HTTP request to the port, shutdown under load; a fuzz test of the
 parser; by hand with `redis-cli` and `redis-benchmark`.
 
+## Milestone 3: killing the real program (done)
+
+- `tests/crash/killtest.py` ends the server while four clients write to it: at a
+  random moment, at a chosen system call, or by shutting down its ext4 volume.
+  The test keeps its own record of what was acknowledged.
+- A second reader of the files, in Python, written from
+  [docs/format.md](docs/format.md) and compared with the server.
+- `tests/mutants.py` plants ten known bugs. The tests notice all of them.
+- `tests/crash/disk_full.py` fills a real file system.
+- [docs/testing.md](docs/testing.md) says what this covers and what it does not.
+
+The ext4 test first reported lost writes. That was a flaw in how it cut the
+power, not in the database; `tests/crash/sync_during_shutdown.py` shows it without
+a database. No bug in the database was found at this stage.
+
 ## Next
 
-- Kill tests with the real program.
 - Benchmarks.
 - Guide to how it works.

@@ -5,9 +5,12 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"math"
 	"net"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -27,18 +30,22 @@ func run() error {
 	addr := flag.String("addr", "127.0.0.1:7379", "`address` to listen on")
 	sync := flag.String("sync", "always", "when a write is safe from a power cut: always (before the reply), interval, never")
 	every := flag.Duration("sync-every", time.Second, "pause between syncs with -sync interval")
-	mem := flag.Int64("memtable", 16, "size of the table in memory in `MiB`")
-	cache := flag.Int64("cache", 64, "memory for blocks of table files in `MiB`, 0 for none")
+	mem, cache, table, level := size(16<<20), size(64<<20), size(8<<20), size(64<<20)
+	flag.Var(&mem, "memtable", "`size` of the table in memory")
+	flag.Var(&cache, "cache", "`size` of the memory for blocks of table files, 0 for none")
+	flag.Var(&table, "table", "`size` of the files that compaction writes")
+	flag.Var(&level, "level", "`size` of level 1; each further level is 10 times as large")
 	clients := flag.Int("max-clients", 1000, "how many clients may be connected at once")
 	flag.Parse()
 	if flag.NArg() > 0 {
 		return fmt.Errorf("unexpected argument %q", flag.Arg(0))
 	}
-	opt := &kv.Options{SyncEvery: *every, MemtableSize: *mem << 20, CacheSize: *cache << 20}
-	if *mem < 1 || *cache < 0 || *clients < 1 {
-		return fmt.Errorf("-memtable and -max-clients must be at least 1, -cache at least 0")
+	opt := &kv.Options{SyncEvery: *every, MemtableSize: int64(mem), CacheSize: int64(cache),
+		TableSize: int64(table), LevelSize: int64(level)}
+	if mem < 1 || table < 1 || level < 1 || *clients < 1 || *every <= 0 {
+		return fmt.Errorf("sizes, -max-clients and -sync-every must be positive")
 	}
-	if *cache == 0 {
+	if cache == 0 {
 		opt.CacheSize = -1
 	}
 	switch *sync {
@@ -89,4 +96,35 @@ func run() error {
 		err = cerr
 	}
 	return err
+}
+
+// size is a flag such as 512KiB, 16MiB or 1GiB.
+type size int64
+
+var units = []struct {
+	name  string
+	bytes int64
+}{{"GiB", 1 << 30}, {"MiB", 1 << 20}, {"KiB", 1 << 10}, {"", 1}}
+
+func (s *size) String() string {
+	for _, u := range units {
+		if n := int64(*s); n >= u.bytes && n%u.bytes == 0 {
+			return strconv.FormatInt(n/u.bytes, 10) + u.name
+		}
+	}
+	return "0"
+}
+
+func (s *size) Set(text string) error {
+	for _, u := range units {
+		if num, ok := strings.CutSuffix(text, u.name); ok {
+			n, err := strconv.ParseInt(num, 10, 64)
+			if err != nil || n < 0 || n > math.MaxInt64/u.bytes {
+				return fmt.Errorf("use a number, or a number with KiB, MiB or GiB")
+			}
+			*s = size(n * u.bytes)
+			return nil
+		}
+	}
+	return nil
 }
