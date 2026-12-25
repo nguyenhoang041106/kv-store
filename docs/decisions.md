@@ -58,9 +58,15 @@ had been acknowledged (refuse to start). A plain checksum cannot tell the two
 apart, and most simple logs silently cut off everything behind the first bad
 record.
 
-Limit: if the damaged record is the very last one of a log that was not closed,
-nothing behind it proves that it had been synced. It then looks like an
-unfinished write and is dropped.
+Limit: the proof is in the *next* record, so it comes one sync late. If the server
+crashes and afterwards a record from the last sync (or one written while that sync was
+running) is damaged on the disk, nothing behind it shows that it had been synced.
+It then looks like an unfinished write, and it and everything after it is dropped. With many
+clients or a long pipeline, that can be hundreds of acknowledged writes. After an orderly
+stop, the end mark is the proof, and only a log cut off exactly between two
+records goes unnoticed. Closing the gap would take a second sync per group, to store "this was
+synced" as well. That halves the speed to guard against a crash *and* a damaged disk at once.
+The server reports in its log how many bytes it has dropped.
 
 ## 7. Recovery writes tables first and commits once
 
@@ -167,11 +173,11 @@ force search over 20,000 small random histories.
 
 - **Replication and failover.** Doing it right needs a consensus protocol, which is a
   project of its own. Doing it half would promise a safety that is not there.
-- **Passwords and encryption.** Without encryption a password travels in the clear. The
-  server listens on the local machine only; for access from outside, put a TLS proxy or an SSH tunnel in
+- **Passwords and encryption.** Without encryption a password travels in the clear. The server
+  listens on the local machine only; for access from outside, put a TLS proxy or an SSH tunnel in
   front of it.
 - **Compression.** The standard library has nothing fast enough for blocks of 4 KiB.
-- **Expiring keys.** Would touch reads, scans, compaction and recovery for a feature that caches need more
-  than databases.
-- **Parallel compaction.** One merge at a time is much easier to reason about, and in the benchmark no
-  write had to wait for it.
+- **Expiring keys.** Would touch reads, scans, compaction and recovery for a feature that caches
+  need more than databases.
+- **Parallel compaction.** One merge at a time is much easier to reason about, and in the
+  benchmark no write had to wait for it.

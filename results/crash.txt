@@ -1,0 +1,134 @@
+kill, sync always: 500 rounds in 48 s
+      654  crashes
+      401  starts with writes to recover
+        5  starts with an unfinished write
+  1604919  writes acknowledged
+    34081  writes on their way when it ended
+    11012    of those, found afterwards
+      105  compared with the second reader
+       62  killed while starting
+ok
+kill, sync interval: 500 rounds in 51 s
+      685  crashes
+      386  starts with writes to recover
+       10  starts with an unfinished write
+  2041876  writes acknowledged
+    38373  writes on their way when it ended
+     4785    of those, found afterwards
+      109  compared with the second reader
+       94  killed while starting
+ok
+kill, sync never: 500 rounds in 53 s
+      656  crashes
+      392  starts with writes to recover
+        8  starts with an unfinished write
+  2154782  writes acknowledged
+    35246  writes on their way when it ended
+     4619    of those, found afterwards
+      122  compared with the second reader
+       61  killed while starting
+ok
+syscall, sync always: 500 rounds in 29 s
+       40  killed at a random moment
+      664  crashes
+      194  starts with writes to recover
+        0  starts with an unfinished write
+   330142  writes acknowledged
+    16735  writes on their way when it ended
+     5091    of those, found afterwards
+       61  killed at unlink
+       44  killed at fsync
+      301  killed while starting
+       99  compared with the second reader
+       54  killed at close
+       62  killed at write
+       36  killed at rename
+       61  killed at pread64
+       75  killed at fdatasync
+       67  killed at openat
+ok
+syscall, sync interval: 500 rounds in 28 s
+       54  killed at write
+      654  crashes
+      186  starts with writes to recover
+        0  starts with an unfinished write
+   377059  writes acknowledged
+    18291  writes on their way when it ended
+     4142    of those, found afterwards
+       73  killed at fsync
+      297  killed while starting
+       35  killed at rename
+      101  compared with the second reader
+       55  killed at pread64
+       31  killed at a random moment
+       64  killed at fdatasync
+       71  killed at close
+       39  killed at unlink
+       78  killed at openat
+ok
+syscall, sync never: 500 rounds in 26 s
+       52  killed at fsync
+      324  killed while starting
+      672  crashes
+      175  starts with writes to recover
+        0  starts with an unfinished write
+   334048  writes acknowledged
+    17754  writes on their way when it ended
+     4019    of those, found afterwards
+       50  killed at fdatasync
+       34  killed at rename
+       70  killed at unlink
+      120  compared with the second reader
+       68  killed at openat
+       66  killed at write
+       68  killed at pread64
+       64  killed at close
+       28  killed at a random moment
+ok
+power, sync always: 300 rounds in 38 s
+      387  crashes
+      251  starts with writes to recover
+        1  starts with an unfinished write
+   779843  writes acknowledged
+    18643  writes on their way when it ended
+     6786    of those, found afterwards
+       72  compared with the second reader
+       35  killed while starting
+ok
+power, sync interval: 300 rounds in 40 s
+      418  crashes
+      173  starts with writes to recover
+      112  starts with an unfinished write
+  1142171  writes acknowledged
+    22228  writes on their way when it ended
+     3013    of those, found afterwards
+    16821  writes acknowledged but lost, which this mode allows
+       63  compared with the second reader
+       49  killed while starting
+ok
+power, sync never: 300 rounds in 41 s
+      385  crashes
+      181  starts with writes to recover
+      123  starts with an unfinished write
+  1068788  writes acknowledged
+    22750  writes on their way when it ended
+     2824    of those, found afterwards
+    19284  writes acknowledged but lost, which this mode allows
+       62  compared with the second reader
+       34  killed while starting
+ok
+always, attempt 1: 10414 writes acknowledged, then: ERR kv: writes are stopped after a disk error: write /tmp/kvfull-oxw8kv0f/db/000172.sst: no space left on device
+always, attempt 2: 12130 writes acknowledged, then: ERR kv: writes are stopped after a disk error: write /tmp/kvfull-oxw8kv0f/db/000481.sst: no space left on device
+always, attempt 3: 12127 writes acknowledged, then: ERR kv: writes are stopped after a disk error: write /tmp/kvfull-oxw8kv0f/db/000804.sst: no space left on device
+ok: 34671 acknowledged writes are all there
+interval, attempt 1: 10451 writes acknowledged, then: ERR kv: writes are stopped after a disk error: write /tmp/kvfull-10abdd6_/db/000171.sst: no space left on device
+interval, attempt 2: 12149 writes acknowledged, then: ERR kv: writes are stopped after a disk error: write /tmp/kvfull-10abdd6_/db/000482.sst: no space left on device
+interval, attempt 3: 10477 writes acknowledged, then: ERR kv: writes are stopped after a disk error: write /tmp/kvfull-10abdd6_/db/MANIFEST.tmp: no space left on device
+ok: 33077 acknowledged writes are all there
+never, attempt 1: 10422 writes acknowledged, then: ERR kv: writes are stopped after a disk error: write /tmp/kvfull-es5b6uf1/db/000171.sst: no space left on device
+never, attempt 2: 12171 writes acknowledged, then: ERR kv: writes are stopped after a disk error: write /tmp/kvfull-es5b6uf1/db/000481.sst: no space left on device
+never, attempt 3: 12136 writes acknowledged, then: ERR kv: writes are stopped after a disk error: write /tmp/kvfull-es5b6uf1/db/000805.sst: no space left on device
+ok: 34729 acknowledged writes are all there
+309 shutdowns
+data lost although fdatasync had returned before the shutdown began: 0 times
+data lost although fdatasync returned success after it began:        16 times

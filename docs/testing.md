@@ -47,7 +47,7 @@ of an `MSET`, and deleted keys that return.
 
 With `-sync interval` or `-sync never` a power cut may lose the last writes. Then
 the test checks that what is lost is only the end, and for `interval` only the
-last half second (the sync runs every 100 ms in the test).
+last second (the sync runs every 200 ms in the test).
 
 ### How the ext4 test cuts the power
 
@@ -59,7 +59,7 @@ synced data is there.
 The first version of the test reported lost writes. The cause was the method:
 if `fdatasync` overlaps with the shutdown, Linux can let it report success
 although the data is dropped. `sync_during_shutdown.py` shows this without any
-database. In 257 shutdowns it lost data after a successful `fdatasync` 28 times,
+database. In 309 shutdowns it lost data after a successful `fdatasync` 16 times,
 always when the call returned after the shutdown had begun, never when it had
 returned before. A real power cut cannot do this, because no call returns from
 it. The test now stops the server first (`SIGSTOP`) and waits until no thread is
@@ -68,7 +68,7 @@ middle of a call. The simulated disk does.
 
 ## Go tests
 
-`go test ./...` takes about two minutes; `-short` takes about 20 seconds.
+`go test ./...` takes about two minutes; `-short` takes about 30 seconds.
 
 - **A cut after every operation.** One workload runs on a simulated disk
   (`internal/simfs`) that remembers what was synced and what was not. The test
@@ -82,6 +82,9 @@ middle of a call. The simulated disk does.
   restarts are compared with a plain sorted map.
 - **Backups.** The power is cut after every operation of a backup. What is left must either be
   refused or be complete, and the database itself must be untouched.
+- **Faults with real threads.** A full disk, a failing or slow sync and a backup during a
+  compaction, each with several clients at once. The simulated disk runs everything in one thread
+  and cannot show mistakes that need two things to happen at the same time.
 - **Damage.** Every flipped bit of a closed log and every changed byte of a table
   or manifest must be reported, never returned as data.
 - **Fuzzing** of the readers for logs, tables and network commands
@@ -97,17 +100,16 @@ no operation starts before another that had already ended (*linearizability*). A
 command without a reply may have happened or not, but only before the restart.
 
 The checker is compared with a plain search through all orders on 20,000 small random histories.
-Its first run reported two errors. They were in the test, which had assumed
-that comparing a missing key with an empty value succeeds; the documentation of `CAS` now says that it
-does not.
+Its first run reported two errors. They were in the test, which had assumed that comparing a
+missing key with an empty value succeeds; the documentation of `CAS` now says that it does not.
 
 ## The status page
 
 `tests/page.py` opens the page in a real browser engine (Chromium 102, as packaged by Ubuntu) at
 1280, 390 and 320 pixels width, light and dark. It checks that nothing is cut off or wider than
-the window, that the figures move under load, the tooltip, the table view, the message when the server is gone,
-and that there are no errors in the console. It saves pictures, which were also looked at.
-Not tested: Firefox, Safari, a real phone, a screen reader.
+the window, that the figures move under load, the tooltip, the table view, the message when the
+server is gone, and that there are no errors in the console. It saves pictures, which were also
+looked at. Not tested: Firefox, Safari, a real phone, a screen reader.
 
 ## Do the tests notice bugs?
 
@@ -120,17 +122,22 @@ the tests on it (40 rounds of each crash test).
 | log is written but never synced | **fails** | passes | **fails** |
 | reply is sent before the write is safe | **fails** | **fails** | **fails** |
 | a failed sync is ignored | **fails** | passes | passes |
+| a sync after a failed write reports success | **fails** | passes | passes |
 | old log is removed before the manifest is saved | **fails** | **fails** | **fails** |
 | table files are not synced | **fails** | passes | **fails** |
-| manifest is overwritten in place | **fails** | **fails** | passes |
+| manifest is overwritten in place | **fails** | **fails** | **fails** |
 | rename of the manifest is not synced | **fails** | passes | passes |
 | recovery skips the last record | **fails** | **fails** | **fails** |
 | checksum of a record is not compared | **fails** | passes | passes |
+| swap reads outside its transaction | **fails** | passes | passes |
+| backup overlooks a flush under way | **fails** | passes | passes |
+| backup manifest is saved before its files are | **fails** | passes | passes |
 | deletes are dropped too early | **fails** | **fails** | **fails** |
 
-The Go tests notice all of them. The tests against the real server notice fewer,
-because real file systems are kinder than they have to be: ext4 writes a rename
-to its journal together with later syncs, for example.
+The Go tests notice all 14. The crash tests are random, so a bug that rarely shows can pass 40
+rounds. Some, like the backup, are not used by them at all. The tests against the real server also
+notice fewer because real file systems are kinder than they have to be: ext4 writes a rename to
+its journal together with later syncs, for example.
 
 ## Running it
 
@@ -142,4 +149,6 @@ sudo tests/mutants.py        # the table above
 /usr/bin/python3 tests/page.py shots   # needs the package python3-pyqt6.qtwebengine
 ```
 
-The output of the last full run is in [`results/crash.txt`](../results/crash.txt).
+The output of the last full run is in [`results/crash.txt`](../results/crash.txt): 3,900 rounds
+with 5,175 crashes. With `-sync always` no acknowledged write was lost; with the other modes only
+some of the last ones before a power cut.

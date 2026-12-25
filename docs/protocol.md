@@ -23,7 +23,7 @@ one command up to 256 MiB.
 | `SET key value [NX\|XX]` | `OK`; with `NX` only if the key is new, with `XX` only if it exists, otherwise nothing |
 | `DEL key ...` | how many keys existed |
 | `EXISTS key ...` | how many of the keys exist |
-| `MGET key ...` | array of values, all read at one point in time |
+| `MGET key ...` | array of values, all read at one point in time; an error if they are more than 128 MiB together |
 | `MSET key value ...` | `OK`; all or none of the writes survive a crash |
 | `INCR key`, `DECR key`, `INCRBY key n`, `DECRBY key n` | the new number |
 | `CAS key old new` | 1 if the key held `old` and now holds `new`, otherwise 0; a missing key never matches |
@@ -33,8 +33,9 @@ one command up to 256 MiB.
 | `INFO` | figures about the server as text |
 | `PING [text]`, `ECHO text`, `QUIT` | as usual |
 
-`SELECT 0`, `CLIENT`, `COMMAND` and `CONFIG` are answered without doing anything,
-because client programs send them when they connect.
+`SELECT 0`, `CLIENT`, `COMMAND` and `CONFIG GET` are answered without doing anything,
+because client programs send them when they connect. `CONFIG SET` is an error: settings
+are given when the server starts.
 
 `RANGE` with an empty `end` goes to the last key. It returns at most 1000 pairs
 unless `LIMIT` says otherwise (up to 100,000), and ends early after about 8 MiB.
@@ -67,6 +68,10 @@ told otherwise, and warns if other machines can reach it.
 The one-line form of commands that Redis also accepts is refused. A web page can
 make a browser send an HTTP request to a local port; with that form, lines in the
 request would be run as commands.
+
+Whoever can connect can also use up the server. A connection may stay open without
+sending anything, and `-max-clients` of them keep everybody else out. One command may hold
+256 MiB. The limits protect against accidents, not against an attacker.
 
 ## Status page
 

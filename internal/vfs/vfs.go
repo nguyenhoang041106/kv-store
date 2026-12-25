@@ -6,9 +6,11 @@
 package vfs
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 )
 
@@ -98,17 +100,25 @@ func (osFS) List(dir string) ([]string, error) {
 	return names, nil
 }
 
-// MkdirAll creates dir and any missing parents, and syncs the parent of every
-// directory it had to create so that the new names survive a power cut.
+// MkdirAll creates dir and any missing parents, one by one, and syncs the parent
+// of each so that the new names survive a power cut.
 func (fs osFS) MkdirAll(dir string) error {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return err
 	}
-	var missing []string
+	var missing []string // deepest first
 	for d := dir; ; d = filepath.Dir(d) {
-		_, err := os.Stat(d)
+		info, err := os.Stat(d)
+		if err == nil && !info.IsDir() {
+			return fmt.Errorf("%s is not a directory", d)
+		}
 		if err == nil {
+			// An earlier call may have died between creating d and syncing its
+			// parent. Without the right to read the parent, that was not us.
+			if err := syncDir(filepath.Dir(d)); err != nil && !os.IsPermission(err) {
+				return err
+			}
 			break
 		}
 		if !os.IsNotExist(err) {
@@ -119,10 +129,10 @@ func (fs osFS) MkdirAll(dir string) error {
 			break
 		}
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	for _, d := range missing {
+	for _, d := range slices.Backward(missing) {
+		if err := os.Mkdir(d, 0o755); err != nil && !os.IsExist(err) {
+			return err
+		}
 		if err := syncDir(filepath.Dir(d)); err != nil {
 			return err
 		}

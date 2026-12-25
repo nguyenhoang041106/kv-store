@@ -413,8 +413,12 @@ func (db *DB) flushAll() error {
 	}
 	db.mu.Lock()
 	m := db.state.mem
+	if imm := db.state.imm; m.Len() == 0 && len(imm) > 0 {
+		m = imm[len(imm)-1] // on its way already, but not there yet
+	}
+	current := m == db.state.mem
 	db.mu.Unlock()
-	if m.Len() > 0 {
+	if current && m.Len() > 0 {
 		if err := db.rotate(); err != nil {
 			db.commitMu.Unlock()
 			return err
@@ -462,6 +466,7 @@ func (db *DB) compactLoop() {
 			return
 		}
 		db.mu.Lock()
+		seen := db.state
 		manual := db.manual
 		all := manual > db.manualDone
 		db.mu.Unlock()
@@ -479,13 +484,18 @@ func (db *DB) compactLoop() {
 			db.fail(err)
 			return
 		}
+		if !did && db.opt.beforeIdle != nil {
+			db.opt.beforeIdle()
+		}
 		db.mu.Lock()
 		if all {
 			db.manualDone = manual
 			db.cond.Broadcast()
 		}
-		if !did && !db.stopping && db.manual == db.manualDone && db.Err() == nil {
-			db.cond.Wait() // any change of state may make a compaction due
+		// Any change of state may make a compaction due, also one that came
+		// after compactOne had looked.
+		if !did && db.state == seen && !db.stopping && db.manual == db.manualDone && db.Err() == nil {
+			db.cond.Wait()
 		}
 		db.mu.Unlock()
 	}

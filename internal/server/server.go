@@ -97,7 +97,9 @@ func (s *Server) Serve(lis net.Listener) error {
 		go func() {
 			defer s.wg.Done()
 			defer s.clients.Add(-1)
-			(&session{s: s, conn: c, r: resp.NewReader(c, s.cfg.Limits)}).run()
+			ses := &session{s: s, conn: c}
+			ses.r = resp.NewReader(ses, s.cfg.Limits)
+			ses.run()
 			c.Close()
 			s.mu.Lock()
 			delete(s.conns, c)
@@ -157,6 +159,16 @@ type session struct {
 
 const flushAt = 64 << 10
 
+// Read is where the parser gets its bytes. Everything that has arrived is used up
+// at this point, and the client may be waiting for replies before it goes on, so
+// they are sent first.
+func (c *session) Read(p []byte) (int, error) {
+	if err := c.flush(); err != nil {
+		return 0, err
+	}
+	return c.conn.Read(p)
+}
+
 func (c *session) run() {
 	for !c.quit {
 		args, err := c.r.Command()
@@ -170,8 +182,8 @@ func (c *session) run() {
 		}
 		c.s.commands.Add(1)
 		c.command(args)
-		if c.r.Buffered() == 0 || len(c.out) >= flushAt || c.quit {
-			if !c.flush() {
+		if len(c.out) >= flushAt || c.quit {
+			if c.flush() != nil {
 				return
 			}
 		}
@@ -205,10 +217,10 @@ func (c *session) settle() error {
 	return err
 }
 
-func (c *session) flush() bool {
+func (c *session) flush() error {
 	c.settle()
 	if len(c.out) == 0 {
-		return true
+		return nil
 	}
 	c.conn.SetWriteDeadline(time.Now().Add(c.s.cfg.WriteWait))
 	_, err := c.conn.Write(c.out)
@@ -216,7 +228,7 @@ func (c *session) flush() bool {
 		c.out = nil
 	}
 	c.out = c.out[:0]
-	return err == nil
+	return err
 }
 
 // Info is what the server knows about itself.

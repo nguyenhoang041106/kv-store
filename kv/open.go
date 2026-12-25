@@ -35,8 +35,9 @@ type Recovery struct {
 // Open opens the database in dir, creating it if the directory is empty or does
 // not exist. If the last user did not close it, Open replays the log.
 //
-// Open refuses to continue, with an error that wraps ErrCorrupt, if data that
-// had been synced is missing or damaged.
+// Open refuses to continue, with an error that wraps ErrCorrupt, if it finds
+// that data that had been synced is missing or damaged. It cannot find that out
+// for the last sync before a crash; see decision 6 in docs/decisions.md.
 func Open(dir string, opt *Options) (*DB, error) {
 	if opt == nil {
 		opt = &Options{}

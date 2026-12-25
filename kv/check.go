@@ -2,6 +2,8 @@ package kv
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/nguyenhoang041106/kv-store/internal/base"
 	"github.com/nguyenhoang041106/kv-store/internal/manifest"
@@ -13,6 +15,15 @@ import (
 // order and the structure of the levels. It changes nothing. The database must
 // not be open.
 func Check(dir string) error {
+	names, err := vfs.OS.List(dir)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(names, func(n string) bool {
+		return n == manifest.Name || strings.HasSuffix(n, ".sst") || strings.HasSuffix(n, ".wal")
+	}) {
+		return fmt.Errorf("there is no database in %s", dir)
+	}
 	lock, err := vfs.OS.Lock(dir + "/" + lockName)
 	if err != nil {
 		return err

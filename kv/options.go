@@ -62,6 +62,8 @@ type Options struct {
 	// inline runs flushes and compactions inside the write that causes them, so
 	// that a test sees the same order of file operations every time.
 	inline bool
+	// beforeIdle runs before the compaction task goes to sleep.
+	beforeIdle func()
 }
 
 func (o Options) withDefaults() Options {

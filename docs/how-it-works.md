@@ -26,19 +26,23 @@ in a single step.*
 
 ## A write, step by step
 
-    client ──SET──▶ log file (append, fsync) ──▶ OK to the client
-                         │
-                         ▼
-                   table in memory ──when full──▶ sorted file ──merged──▶ larger sorted files
+    client ──SET──▶ table in memory ──▶ log file (append, fsync) ──▶ OK to the client
+                          │
+                          └──when full──▶ sorted file ──merged──▶ larger sorted files
 
-**1. The log.** The write is appended to a file, the *write-ahead log*. Appending
+**1. The memory table.** The write goes into a sorted structure in memory (a
+*skip list*: a linked list with express lanes). Nobody can see it there yet.
+
+**2. The log.** The same write is appended to a file, the *write-ahead log*. Appending
 is the fastest thing a disk can do, and nothing old is touched. Each record has a
 checksum, so that a half-written one can be recognised.
 
-**2. The memory table.** The same write goes into a sorted structure in memory (a
-*skip list*: a linked list with express lanes). Reads look here first.
+**3. The sync.** The server calls `fsync` on the log. Only then does the write become visible to
+readers, and only then does the client get its OK.
 
-**3. The sync.** The server calls `fsync` on the log, and only then sends OK.
+"Write-ahead" is about the files: a change reaches the log before it reaches a table *file*. In
+memory the order is the other way round, which is safe because memory is gone after a crash
+anyway, and because the write stays hidden until its log record is on the disk.
 
 One `fsync` per write would allow only a few thousand writes per second. So writers
 share: while one sync is running, new writes pile up, and the next sync covers all
@@ -98,7 +102,8 @@ client never got an OK, so it can be dropped. But it could also be a damaged dis
 hit data already confirmed. Dropping that silently would be a lie. Therefore every
 record notes how far the log had been synced when the record was written. If a later
 record proves that the damaged place had been safe on disk, the server refuses to
-start and reports corruption.
+start and reports corruption. This proof always comes one sync late, so the writes of the very last
+sync before a crash are not covered.
 
 **What if `fsync` itself fails?** Then nobody knows what is on the disk. On Linux,
 trying again may report success although the data was thrown away. The server stops
@@ -119,7 +124,7 @@ thousand piped writes cost a few syncs instead of a thousand.
 - **A simulated disk.** Killing a program does not test a power cut: the operating system
   still has the data. So the tests also run on a simulated disk that forgets everything
   that was not synced, once after every single file operation.
-- **Planted bugs.** Twelve known bugs, such as leaving out the sync, are put into a copy of
+- **Planted bugs.** Fourteen known bugs, such as leaving out the sync, are put into a copy of
   the code one at a time. The tests must notice each one.
 - **Checking the order.** Clients fight over the same few keys while the server is killed
   again and again. A checker then searches for one order of all operations that explains
@@ -185,8 +190,11 @@ to write and succeeds. The only safe source of truth is what is on the disk, so 
 recover.
 
 **How do you tell a torn write from corruption?**
-By the sync position stored in each later record, see "After a crash". One case stays
-undecidable: damage to the very last record looks like a torn write.
+By the sync position stored in each later record, see "After a crash". It is not complete: nothing
+comes after the last group of writes before a crash, so damage there looks like a torn write, even
+though those clients got their OK. It takes a crash and a damaged disk together to get there.
+[Decision 6](decisions.md#6-the-log-says-how-far-it-was-synced) says what closing the gap would
+cost.
 
 **What isolation do transactions have?**
 Transactions run one at a time (one lock for all writers), so they are serializable. Reads do
@@ -227,7 +235,11 @@ compression. Merges run one at a time. Values go through every merge, so large v
 expensive. It has never run in production.
 
 **What was the most interesting bug?**
-Three good ones to tell:
+Four good ones to tell:
+- *A backup that lacked confirmed data.* A backup first writes the memory table to a file. If
+  another command had just started to do that, the memory table was empty, and the backup
+  concluded that there was nothing to wait for. 28 of 30 such backups lacked the newest write. All
+  tests had passed, because none ran two of these commands at once. A code review found it.
 - *A key vanished for a moment.* A search in the skip list read the same pointer twice. Between
   the two reads, another thread inserted a node, and the search skipped a key that was there.
   A test with concurrent writers found it.

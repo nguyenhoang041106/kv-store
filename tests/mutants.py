@@ -23,16 +23,18 @@ MUTANTS = {
     "none (the real code)": None,
     "log is written but never synced": (
         "internal/wal/wal.go",
-        "	if err := w.f.Sync(); err != nil {\n		return 0, err\n	}\n	w.mu.Lock()\n	w.synced",
+        "	if err := w.f.Sync(); err != nil {\n		return 0, w.fail(err)\n	}\n	w.mu.Lock()\n	w.synced",
         "	w.mu.Lock()\n	w.synced"),
     "reply is sent before the write is safe": (
         "internal/server/server.go",
-        "	c.settle()\n	if len(c.out) == 0 {\n		return true\n	}",
-        "	if len(c.out) == 0 {\n		return true\n	}\n	c.held = 0\n	defer c.settle()"),
+        "	c.settle()\n	if len(c.out) == 0 {\n		return nil\n	}",
+        "	if len(c.out) == 0 {\n		return nil\n	}\n	c.held = 0\n	defer c.settle()"),
     "a failed sync is ignored": (
         "internal/wal/wal.go",
-        "	if err := w.f.Sync(); err != nil {\n		return 0, err\n	}\n	w.mu.Lock()\n	w.synced",
+        "	if err := w.f.Sync(); err != nil {\n		return 0, w.fail(err)\n	}\n	w.mu.Lock()\n	w.synced",
         "	w.f.Sync()\n	w.mu.Lock()\n	w.synced"),
+    "a sync after a failed write reports success": (
+        "internal/wal/wal.go", "	tag, end, err = w.tag, w.end, w.failed\n", "	tag, end = w.tag, w.end\n"),
     "old log is removed before the manifest is saved": (
         "kv/compact.go",
         "	err = db.install(added, m,",
@@ -58,6 +60,8 @@ MUTANTS = {
         "internal/server/commands.go",
         "	n := int64(0)\n	return c.update(func(tx *kv.Tx) error {\n		v, exists, err := tx.Get(args[0])\n		if err == nil && exists && bytes",
         "	n := int64(0)\n	v, exists, err := c.s.db.Get(args[0])\n	return c.update(func(tx *kv.Tx) error {\n		if err == nil && exists && bytes"),
+    "backup overlooks a flush under way": (
+        "kv/compact.go", "m.Len() == 0 && len(imm) > 0", "false && len(imm) > 0"),
     "backup manifest is saved before its files are": (
         "kv/backup.go",
         "	if err := db.fs.SyncDir(dir); err != nil {\n		return err\n	}\n", ""),

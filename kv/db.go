@@ -490,14 +490,26 @@ func (db *DB) Update(fn func(tx *Tx) error) error {
 // or decided may be passed on until WaitDurable returns nil for the returned
 // number, also if fn has written nothing.
 func (db *DB) UpdateAsync(fn func(tx *Tx) error) (seq uint64, err error) {
+	seq, fnErr, err := db.update(fn)
+	if err == nil && fnErr != nil {
+		// Wait without commitMu, so that others can write meanwhile.
+		seq, err = 0, db.WaitDurable(seq)
+	}
+	if err == nil {
+		err = fnErr
+	}
+	return seq, err
+}
+
+func (db *DB) update(fn func(tx *Tx) error) (seq uint64, fnErr, err error) {
 	db.commitMu.Lock()
 	defer db.commitMu.Unlock()
 	if err := db.writable(); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	s, _, err := db.acquire()
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	defer s.unref()
 	// Reads must see writes that are in the memtable but not yet on stable
@@ -506,12 +518,10 @@ func (db *DB) UpdateAsync(fn func(tx *Tx) error) (seq uint64, err error) {
 	// no answer depends on a write that a power cut can still undo.
 	tx := &Tx{db: db, s: s, seq: db.lastSeq, own: map[string][]byte{}}
 	if err := fn(tx); err != nil {
-		if werr := db.WaitDurable(db.lastSeq); werr != nil {
-			return 0, werr
-		}
-		return 0, err
+		return db.lastSeq, err, nil
 	}
-	return db.commit(&tx.batch)
+	seq, err = db.commit(&tx.batch)
+	return seq, nil, err
 }
 
 // Close stops background work, syncs the log and releases the files. Iterators

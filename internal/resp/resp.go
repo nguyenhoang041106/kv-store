@@ -52,9 +52,6 @@ func NewReader(r io.Reader, lim Limits) *Reader {
 	return &Reader{r: bufio.NewReaderSize(r, 64<<10), lim: lim}
 }
 
-// Buffered returns the number of bytes that can be read without waiting.
-func (r *Reader) Buffered() int { return r.r.Buffered() }
-
 // line reads up to CR LF and returns the text in front of it.
 func (r *Reader) line() ([]byte, error) {
 	l, err := r.r.ReadSlice('\n')

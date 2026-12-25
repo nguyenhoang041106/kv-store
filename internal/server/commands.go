@@ -19,6 +19,8 @@ const (
 	// maxRangeBytes ends a RANGE reply early, so that one command cannot make
 	// the server build a reply of any size.
 	maxRangeBytes = 8 << 20
+	// maxMGetBytes makes MGET fail for the same reason. The largest value fits.
+	maxMGetBytes = 2 * kv.MaxValueSize
 )
 
 type command struct {
@@ -36,7 +38,7 @@ func init() {
 		"INCR": {1, 1, incr}, "INCRBY": {2, 2, incr}, "DECR": {1, 1, decr}, "DECRBY": {2, 2, decr},
 		"INFO": {0, 1, info}, "COMPACT": {0, 0, compact}, "BACKUP": {1, 1, backup},
 		// Common client programs send these when they connect.
-		"SELECT": {1, 1, sel}, "COMMAND": {0, -1, empty}, "CLIENT": {1, -1, ok}, "CONFIG": {1, -1, empty},
+		"SELECT": {1, 1, sel}, "COMMAND": {0, -1, empty}, "CLIENT": {1, -1, ok}, "CONFIG": {1, -1, config},
 	}
 }
 
@@ -77,6 +79,14 @@ func ok(c *session, _ [][]byte) error {
 func empty(c *session, _ [][]byte) error {
 	c.out = resp.AppendArray(c.out, 0)
 	return nil
+}
+
+// config knows no settings, and says so when asked to change one.
+func config(c *session, args [][]byte) error {
+	if !strings.EqualFold(string(args[0]), "GET") {
+		return errors.New("settings are given when the server starts")
+	}
+	return empty(c, nil)
 }
 
 func quit(c *session, _ [][]byte) error {
@@ -195,6 +205,10 @@ func (c *session) each(keys [][]byte, before func(n int), fn func(v []byte, ok b
 			return err
 		}
 		fn(v, ok)
+		if len(c.out)-start > maxMGetBytes {
+			c.out = c.out[:start:start]
+			return errors.New("the reply would be too large, ask for fewer keys at once")
+		}
 	}
 	if after != nil {
 		after()

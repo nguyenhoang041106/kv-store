@@ -13,7 +13,8 @@
 //
 // A bad record followed by a good one that says "everything up to here was
 // synced", with "here" beyond the bad record, is corruption. Otherwise the bad
-// record is the torn tail.
+// record is taken for the torn tail. So damage to the records of the last sync
+// cannot be told from a torn write, unless the log was closed properly.
 package wal
 
 import (
@@ -65,6 +66,7 @@ type Writer struct {
 	end    int64  // offset behind the last appended record
 	tag    uint64 // tag of the last appended record
 	synced int64  // offset known to be on stable storage
+	failed error  // the first error; nothing works after it
 }
 
 // Create makes a new log file. When it returns, the file and its name are on
@@ -150,14 +152,17 @@ func (w *Writer) flush() (tag uint64, end int64, err error) {
 	w.mu.Lock()
 	out := w.buf
 	w.buf, w.spare = w.spare[:0], nil
-	tag, end = w.tag, w.end
+	tag, end, err = w.tag, w.end, w.failed
 	w.mu.Unlock()
+	if err != nil {
+		return 0, 0, err
+	}
 
 	if len(out) == 0 {
 		return tag, end, nil
 	}
 	if _, err := w.f.Write(out); err != nil {
-		return 0, 0, err
+		return 0, 0, w.fail(err)
 	}
 	if cap(out) <= 1<<20 { // keep the buffer unless a large record blew it up
 		w.mu.Lock()
@@ -167,17 +172,28 @@ func (w *Writer) flush() (tag uint64, end int64, err error) {
 	return tag, end, nil
 }
 
+// fail remembers the first error. Every later Flush and Sync returns it, also
+// one that is already waiting. After a failed write, records are missing from the
+// file; after a failed sync, the operating system may have thrown data away, and
+// a second sync would report success for data that is gone.
+func (w *Writer) fail(err error) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.failed == nil {
+		w.failed = err
+	}
+	return w.failed
+}
+
 // Sync flushes, waits for stable storage, and returns the tag of the last
-// record that is now safe. After an error the log must not be used any more:
-// the operating system may have thrown the unsynced data away, and a second
-// sync would then report success for data that is gone.
+// record that is now safe.
 func (w *Writer) Sync() (tag uint64, err error) {
 	tag, end, err := w.flush()
 	if err != nil {
 		return 0, err
 	}
 	if err := w.f.Sync(); err != nil {
-		return 0, err
+		return 0, w.fail(err)
 	}
 	w.mu.Lock()
 	w.synced = max(w.synced, end)

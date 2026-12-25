@@ -3,7 +3,9 @@ package linear
 import (
 	"bufio"
 	"fmt"
+	"io/fs"
 	"math/rand"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -102,6 +104,14 @@ func TestServer(t *testing.T) {
 	}
 	tmp := t.TempDir()
 	bin := filepath.Join(tmp, "kvd")
+	// "go test" repeats an old result unless a file that the test has read has
+	// changed. It does not know that the server is built from these.
+	filepath.WalkDir("../..", func(path string, d fs.DirEntry, _ error) error {
+		if filepath.Ext(path) == ".go" || filepath.Ext(path) == ".html" {
+			os.ReadFile(path)
+		}
+		return nil
+	})
 	if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/kvd").CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}

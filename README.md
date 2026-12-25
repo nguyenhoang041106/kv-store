@@ -41,7 +41,7 @@ Now kill it and start it again:
 
 ```console
 $ pkill -9 kvd
-$ bin/kvd -dir data
+$ bin/kvd -dir data -http 127.0.0.1:7380
 2026/12/25 02:40:11.120331 recovered 5 writes from the log in 1.1ms, dropped 0 bytes of an unfinished write
 2026/12/25 02:40:11.120702 ready on 127.0.0.1:7379, directory data, sync always
 ```
@@ -85,26 +85,29 @@ There are also atomic batches, snapshots and online backups.
 | `never` | a crash of the server; a loss of power may take more | |
 
 In every mode, what is left after a crash is all writes up to some point, without
-gaps. If data that had been synced is damaged, the server refuses to start instead
-of dropping it silently.
+gaps. If synced data is damaged later, the server refuses to start instead of dropping it
+silently. There is one exception: damage to what the last sync before a crash wrote looks like an
+unfinished write and is dropped, with a line in the server's log
+([details](docs/decisions.md#6-the-log-says-how-far-it-was-synced)).
 
 This assumes that the disk keeps what it has confirmed. There is one copy of the
 data; nothing here protects against a broken disk.
 
 ## How fast is it?
 
-On a virtual machine with 4 CPUs and an unusually fast disk (0.07 ms per sync), 50 clients,
+On a virtual machine with 4 CPUs and an unusually fast disk (0.1 ms per sync), 50 clients,
 100-byte values, compared with Redis 7.0 under the same promise:
 
 | | kvd | Redis |
 |---|--:|--:|
-| Writes, each synced | 53,000/s | 48,000/s |
-| Writes, each synced, 16 at a time | 198,000/s | 251,000/s |
-| Reads | 113,000/s | 154,000/s |
-| Reads, 16 at a time | 333,000/s | 549,000/s |
+| Writes, each synced | 51,000/s | 49,000/s |
+| Writes, each synced, 16 at a time | 167,000/s | 219,000/s |
+| Reads | 99,000/s | 141,000/s |
+| Reads, 16 at a time | 304,000/s | 505,000/s |
 
-A difference below 20 % is noise. kvd uses two to five times as much processor time per command. It is
-not a faster Redis; it is a small database that keeps its data on disk.
+A difference below 20 % is noise. The slowest 1 % of the replies take up to six times as long as
+with Redis, and kvd uses two to five times as much processor time per command. It is not a faster
+Redis; it is a small database that keeps its data on disk.
 
 [docs/benchmarks.md](docs/benchmarks.md) has all numbers, how they were measured, and why
 a real disk will be slower.
