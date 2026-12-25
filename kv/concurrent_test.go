@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/nguyenhoang041106/kv-store/internal/simfs"
 )
@@ -75,5 +76,43 @@ func TestReadersSeeWholeBatches(t *testing.T) {
 		if err := db.Close(); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+// TestOneWaitCoversManyBatches: batches that are applied without waiting reach
+// the operating system together, and nobody sees them before that.
+func TestOneWaitCoversManyBatches(t *testing.T) {
+	for _, mode := range []SyncMode{SyncAlways, SyncInterval, SyncNever} {
+		t.Run(mode.String(), func(t *testing.T) {
+			disk := simfs.New()
+			db, err := Open("db", &Options{fs: disk, Sync: mode, SyncEvery: time.Hour})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			before := disk.Ops()
+			var seq uint64
+			for i := range 100 {
+				var b Batch
+				b.Put(fmt.Appendf(nil, "%03d", i), []byte("v"))
+				if seq, err = db.ApplyAsync(&b); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, ok, _ := db.Get([]byte("000")); ok {
+				t.Error("a write is visible before it has left the process")
+			}
+			if err := db.WaitDurable(seq); err != nil {
+				t.Fatal(err)
+			}
+			if n := disk.Ops() - before; n > 2 {
+				t.Errorf("%d file operations for 100 batches", n)
+			}
+			for i := range 100 {
+				if _, ok, _ := db.Get(fmt.Appendf(nil, "%03d", i)); !ok {
+					t.Errorf("write %d is not visible", i)
+				}
+			}
+		})
 	}
 }

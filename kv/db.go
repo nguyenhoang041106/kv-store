@@ -53,18 +53,18 @@ type DB struct {
 	lastSeq  uint64 // newest sequence number handed out
 	closed   bool
 
-	// dur keeps track of which writes are on stable storage.
+	// dur keeps track of how far the log has got.
 	dur struct {
 		mu      sync.Mutex
 		cond    sync.Cond
 		log     *wal.Writer // changed only with commitMu held as well
-		busy    bool        // a sync is under way
-		durable uint64
+		written stage       // handed to the operating system: outlives this process
+		synced  stage       // on stable storage: outlives a power cut
 	}
 
-	// visible is the newest sequence number that readers may see. With
-	// SyncAlways it only moves once the write is on stable storage, so nobody
-	// ever reads a value that a power cut could take back.
+	// visible is the newest sequence number that readers may see. It only moves
+	// once the write is as safe as the sync mode promises, so nobody ever reads a
+	// value and then loses it to a crash that the mode protects from.
 	visible atomic.Uint64
 
 	// installMu covers replacing the manifest and the state that goes with it.
@@ -89,6 +89,12 @@ type DB struct {
 
 	stats    counters
 	recovery Recovery
+}
+
+// stage is one step on the way of the log to the disk.
+type stage struct {
+	busy bool   // somebody is taking this step now
+	upTo uint64 // all writes up to this number have taken it
 }
 
 // fail stops all further writes. The first error is kept.
@@ -179,13 +185,6 @@ func (db *DB) commit(b *Batch) (seq uint64, err error) {
 	db.lastSeq = last
 	db.stats.commits.Add(1)
 	db.stats.userBytes.Add(uint64(len(b.rep)))
-	if db.opt.Sync != SyncAlways {
-		// The operating system keeps the data if only this process dies.
-		if _, err := db.dur.log.Flush(); err != nil {
-			return 0, db.fail(err)
-		}
-		db.visible.Store(last)
-	}
 	return last, nil
 }
 
@@ -201,43 +200,58 @@ func (db *DB) writable() error {
 //
 // This is where group commit happens. The first caller to arrive syncs the log.
 // Callers that arrive during that sync wait, and then one of them syncs once
-// for everybody who has written in the meantime.
+// for everybody who has written in the meantime. In the other modes the same is
+// done with a plain write to the file.
 func (db *DB) WaitDurable(seq uint64) error {
-	if db.opt.Sync != SyncAlways {
-		return nil
-	}
-	return db.syncTo(seq)
+	return db.settle(seq, db.opt.Sync == SyncAlways)
 }
 
-func (db *DB) syncTo(seq uint64) error {
+// settle returns once all writes up to seq are on stable storage or, without
+// sync, with the operating system.
+func (db *DB) settle(seq uint64, sync bool) error {
 	d := &db.dur
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	for d.durable < seq {
+	st := &d.written
+	if sync {
+		st = &d.synced
+	}
+	for st.upTo < seq {
 		if err := db.Err(); err != nil {
 			return err
 		}
-		if d.busy {
+		if st.busy {
 			d.cond.Wait()
 			continue
 		}
-		d.busy = true
+		st.busy = true
 		log := d.log
 		d.mu.Unlock()
-		tag, err := log.Sync()
+		var tag uint64
+		var err error
+		if sync {
+			tag, err = log.Sync()
+		} else {
+			tag, err = log.Flush()
+		}
 		if err != nil {
 			err = db.fail(err)
 		}
 		d.mu.Lock()
-		d.busy = false
+		st.busy = false
 		d.cond.Broadcast()
 		if err != nil {
 			return err
 		}
-		db.stats.syncs.Add(1)
-		d.durable = max(d.durable, tag)
+		d.written.upTo = max(d.written.upTo, tag)
+		if sync {
+			db.stats.syncs.Add(1)
+			d.synced.upTo = max(d.synced.upTo, tag)
+		}
 		if db.opt.Sync == SyncAlways {
-			db.visible.Store(d.durable)
+			db.visible.Store(d.synced.upTo)
+		} else {
+			db.visible.Store(d.written.upTo)
 		}
 	}
 	return nil
@@ -251,7 +265,7 @@ func (db *DB) Sync() error {
 	if err != nil {
 		return err
 	}
-	return db.syncTo(seq)
+	return db.settle(seq, true)
 }
 
 // makeRoom returns the memtable to write to. If the current one is full it
@@ -298,7 +312,7 @@ func (db *DB) makeRoom() (*memHandle, error) {
 // log holds any record, every log before it was complete, and recovery can
 // treat a gap in it as damage.
 func (db *DB) rotate() error {
-	if err := db.syncTo(db.lastSeq); err != nil {
+	if err := db.settle(db.lastSeq, true); err != nil {
 		return err
 	}
 	if err := db.dur.log.Close(); err != nil {
@@ -519,7 +533,7 @@ func (db *DB) Close() error {
 
 	err := db.Err()
 	if err == nil {
-		err = db.syncTo(db.lastSeq)
+		err = db.settle(db.lastSeq, true)
 	}
 	if err == nil {
 		err = db.dur.log.Close()

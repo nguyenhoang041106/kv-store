@@ -104,3 +104,28 @@ func TestGetNextToInserts(t *testing.T) {
 		}
 	}
 }
+
+func benchmarkTable(n int) (*Table, [][]byte) {
+	t := New()
+	keys := make([][]byte, n)
+	for i := range keys {
+		keys[i] = fmt.Appendf(nil, "key:%09d", rand.Intn(1<<30))
+		t.Add(base.Key{User: keys[i], Seq: uint64(i + 1), Kind: base.Set}, nil)
+	}
+	return t, keys
+}
+
+func BenchmarkGet(b *testing.B) {
+	t, keys := benchmarkTable(80000)
+	for i := 0; b.Loop(); i++ {
+		if _, _, ok := t.Get(keys[i*7919%len(keys)], base.MaxSeq); !ok {
+			b.Fatal("key is missing")
+		}
+	}
+}
+
+func BenchmarkAdd(b *testing.B) {
+	for b.Loop() {
+		benchmarkTable(80000)
+	}
+}

@@ -196,7 +196,7 @@ func (db *DB) recover() error {
 		return err
 	}
 	db.visible.Store(db.lastSeq)
-	db.dur.durable = db.lastSeq
+	db.dur.written.upTo, db.dur.synced.upTo = db.lastSeq, db.lastSeq
 
 	num := db.nextFile.Add(1)
 	if db.dur.log, err = wal.Create(db.fs, db.dir, num); err != nil {

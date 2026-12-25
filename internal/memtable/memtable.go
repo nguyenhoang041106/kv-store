@@ -47,10 +47,12 @@ func (t *Table) Add(k base.Key, value []byte) {
 	var prev [maxHeight]*node
 	x := t.head
 	h := int(t.height.Load())
+	var after *node // the last node found to be behind k
 	for level := h - 1; level >= 0; level-- {
 		for {
 			n := x.next[level].Load()
-			if n == nil || base.Compare(n.key, k) >= 0 {
+			if n == after || n == nil || base.Compare(n.key, k) >= 0 {
+				after = n // often the same node as one level above
 				break
 			}
 			x = n
@@ -89,18 +91,20 @@ func (t *Table) MaxSeq() uint64 { return t.maxSeq }
 // seek returns the first node at or after k. It returns the node it compared
 // with, and does not load the pointer again: by then the pointer may lead to a
 // new node that sorts before k.
-func (t *Table) seek(k base.Key) (n *node) {
+func (t *Table) seek(k base.Key) *node {
 	x := t.head
+	var after *node // the last node found to be at or behind k
 	for level := int(t.height.Load()) - 1; level >= 0; level-- {
 		for {
-			n = x.next[level].Load()
-			if n == nil || base.Compare(n.key, k) >= 0 {
+			n := x.next[level].Load()
+			if n == after || n == nil || base.Compare(n.key, k) >= 0 {
+				after = n
 				break
 			}
 			x = n
 		}
 	}
-	return n
+	return after
 }
 
 // Get returns the newest version of a user key that is not newer than seq.

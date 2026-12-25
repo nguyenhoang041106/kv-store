@@ -502,7 +502,7 @@ func (db *DB) syncLoop() {
 		case <-tick.C:
 			// Not db.Sync: that takes commitMu, which Close holds while it waits
 			// for this goroutine.
-			if db.syncTo(db.visible.Load()) != nil {
+			if db.settle(db.visible.Load(), true) != nil {
 				return
 			}
 		}
