@@ -7,6 +7,7 @@ import (
 	"log"
 	"math"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
@@ -36,6 +37,8 @@ func run() error {
 	flag.Var(&table, "table", "`size` of the files that compaction writes")
 	flag.Var(&level, "level", "`size` of level 1; each further level is 10 times as large")
 	clients := flag.Int("max-clients", 1000, "how many clients may be connected at once")
+	web := flag.String("http", "", "`address` of a status page, for example 127.0.0.1:7380; empty for none")
+	backups := flag.String("backups", "", "`directory` for the copies that the command BACKUP makes; empty for none")
 	flag.Parse()
 	if flag.NArg() > 0 {
 		return fmt.Errorf("unexpected argument %q", flag.Arg(0))
@@ -77,10 +80,22 @@ func run() error {
 		db.Close()
 		return err
 	}
-	if tcp, ok := lis.Addr().(*net.TCPAddr); ok && !tcp.IP.IsLoopback() {
-		log.Printf("warning: %v can be reached from other machines, and there is no password and no encryption", tcp)
+	warn(lis)
+	srv := server.New(db, server.Config{MaxClients: *clients, Log: log.Default(), Backups: *backups})
+	if *web != "" {
+		wl, err := net.Listen("tcp", *web)
+		if err != nil {
+			lis.Close()
+			db.Close()
+			return err
+		}
+		warn(wl)
+		page := &http.Server{Handler: srv.StatusHandler(), ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second,
+			MaxHeaderBytes: 16 << 10}
+		defer page.Close()
+		go page.Serve(wl)
+		log.Printf("status page at http://%v/", wl.Addr())
 	}
-	srv := server.New(db, server.Config{MaxClients: *clients, Log: log.Default()})
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(lis) }()
 	log.Printf("ready on %v, directory %s, sync %s", lis.Addr(), *dir, *sync)
@@ -96,6 +111,12 @@ func run() error {
 		err = cerr
 	}
 	return err
+}
+
+func warn(lis net.Listener) {
+	if tcp, ok := lis.Addr().(*net.TCPAddr); ok && !tcp.IP.IsLoopback() {
+		log.Printf("warning: %v can be reached from other machines, and there is no password and no encryption", tcp)
+	}
 }
 
 // size is a flag such as 512KiB, 16MiB or 1GiB.

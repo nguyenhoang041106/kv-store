@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"math"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -32,11 +34,13 @@ func init() {
 		"GET": {1, 1, get}, "MGET": {1, -1, mget}, "EXISTS": {1, -1, exists}, "RANGE": {2, 4, scan},
 		"SET": {2, 3, set}, "MSET": {2, -1, mset}, "DEL": {1, -1, del}, "CAS": {3, 3, cas},
 		"INCR": {1, 1, incr}, "INCRBY": {2, 2, incr}, "DECR": {1, 1, decr}, "DECRBY": {2, 2, decr},
-		"INFO": {0, 1, info}, "COMPACT": {0, 0, compact},
+		"INFO": {0, 1, info}, "COMPACT": {0, 0, compact}, "BACKUP": {1, 1, backup},
 		// Common client programs send these when they connect.
 		"SELECT": {1, 1, sel}, "COMMAND": {0, -1, empty}, "CLIENT": {1, -1, ok}, "CONFIG": {1, -1, empty},
 	}
 }
+
+var backupName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
 
 var (
 	errSyntax  = errors.New("syntax error")
@@ -110,6 +114,25 @@ func compact(c *session, _ [][]byte) error {
 		return err
 	}
 	if err := c.s.db.Compact(); err != nil {
+		return err
+	}
+	return ok(c, nil)
+}
+
+// backup is BACKUP name. The name is a plain one, so that a client cannot make
+// the server write anywhere else.
+func backup(c *session, args [][]byte) error {
+	name := string(args[0])
+	if c.s.cfg.Backups == "" {
+		return errors.New("backups are off; start the server with -backups")
+	}
+	if !backupName.MatchString(name) {
+		return errors.New("a backup name is up to 100 letters, digits, - and _")
+	}
+	if err := c.settle(); err != nil {
+		return err
+	}
+	if err := c.s.db.Backup(filepath.Join(c.s.cfg.Backups, name)); err != nil {
 		return err
 	}
 	return ok(c, nil)

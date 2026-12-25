@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kvd status</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f6f6f5; --card: #ffffff; --line: #e4e4e2; --text: #191919; --soft: #666666;
+  --mark: #257de0; --track: #cce3fd; --good: #008a17; --bad: #c8282a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #111111; --card: #191919; --line: #333333; --text: #efefef; --soft: #9c9c9c;
+    --mark: #338ced; --track: #0f3563; --good: #0aac23; --bad: #eb6263;
+  }
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.45 system-ui, sans-serif }
+main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 16px }
+h1 { font-size: 22px; margin: 0 }
+h2 { font-size: 15px; margin: 0 }
+.soft { color: var(--soft) }
+#state { font-weight: 600 }
+#state.good { color: var(--good) }
+#state.bad { color: var(--bad) }
+.grid { display: grid; gap: 12px; margin-bottom: 12px }
+.tiles { grid-template-columns: repeat(4, 1fr) }
+.charts { grid-template-columns: 1fr 1fr }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0 }
+.tile b { display: block; font-size: 26px; line-height: 1.25; font-weight: 600; white-space: nowrap }
+.plot { position: relative; margin-top: 8px }
+svg { display: block; width: 100%; height: 150px; overflow: visible; touch-action: pan-y }
+svg text { fill: var(--soft); font-size: 12px }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--card); border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 8px; font-size: 13px; white-space: nowrap }
+details { margin-top: 8px; font-size: 13px }
+summary { cursor: pointer; color: var(--soft) }
+details .scroll { max-height: 180px; overflow: auto }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
+th, td { text-align: right; padding: 6px 8px; border-top: 1px solid var(--line) }
+th { color: var(--soft); font-weight: 400; font-size: 13px; border-top: 0 }
+th:first-child, td:first-child { text-align: left; padding-left: 0 }
+th:last-child, td:last-child { padding-right: 0 }
+.bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; min-width: 90px }
+.bar i { display: block; height: 100%; background: var(--mark); border-radius: 0 4px 4px 0 }
+dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 32px; margin: 8px 0 0 }
+dl div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line) }
+dt { color: var(--soft) }
+dd { margin: 0; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums }
+@media (max-width: 720px) {
+  .tiles { grid-template-columns: 1fr 1fr }
+  .charts, dl { grid-template-columns: 1fr }
+  .wide { display: none }
+  th:nth-last-child(2), td:nth-last-child(2) { padding-right: 0 }
+}
+@media (max-width: 360px) { .tile b { font-size: 21px } }
+</style>
+<main>
+  <header>
+    <h1>kvd</h1>
+    <span id="state" role="status">Connecting</span>
+    <span id="about" class="soft"></span>
+  </header>
+  <section class="grid tiles" id="tiles"></section>
+  <section class="grid charts" id="charts"></section>
+  <section class="card" style="margin-bottom: 12px">
+    <h2>Tables on disk</h2>
+    <table id="levels"></table>
+  </section>
+  <section class="card">
+    <h2>Details</h2>
+    <dl id="details"></dl>
+  </section>
+  <noscript>This page needs JavaScript. The same figures are at <a href="stats.json">stats.json</a>.</noscript>
+</main>
+<script>
+"use strict"
+const KEEP = 120 // seconds of history
+const $ = id => document.getElementById(id)
+const whole = n => Math.round(n).toLocaleString("en-US")
+const short = n => n < 10000 ? whole(n) : new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 }).format(n)
+function bytes(n) {
+  for (const unit of ["B", "KiB", "MiB", "GiB"]) {
+    if (n < 1024 || unit === "GiB") return (unit === "B" || n >= 100 ? whole(n) : n.toFixed(1)) + " " + unit
+    n /= 1024
+  }
+}
+function span(s) {
+  if (s < 60) return s + " s"
+  if (s < 3600) return Math.floor(s / 60) + " min " + s % 60 + " s"
+  return Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min"
+}
+function el(tag, props, ...kids) {
+  const e = Object.assign(document.createElement(tag), props)
+  e.append(...kids)
+  return e
+}
+function mark(tag, attrs, text) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag)
+  for (const k in attrs) e.setAttribute(k, attrs[k])
+  if (text !== undefined) e.textContent = text
+  return e
+}
+
+// A chart of one rate over the last two minutes. The points are {t, v}: seconds
+// on the page's own clock and the average rate since the point before.
+class Chart {
+  constructor(title, unit) {
+    this.unit = unit
+    this.points = []
+    this.svg = mark("svg", { role: "img", "aria-label": title + " over the last two minutes" })
+    this.tip = el("div", { className: "tip", hidden: true })
+    this.rows = el("tbody")
+    this.table = el("details", {}, el("summary", {}, "Show as a table"), el("div", { className: "scroll" },
+      el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "When"), el("th", {}, unit))), this.rows)))
+    this.table.ontoggle = () => this.draw()
+    $("charts").append(el("div", { className: "card" }, el("h2", {}, title),
+      el("div", { className: "plot" }, this.svg, this.tip), this.table))
+    this.svg.onpointermove = this.svg.onpointerdown = e => { this.at = e.clientX - this.svg.getBoundingClientRect().left; this.draw() }
+    this.svg.onpointerleave = () => { this.at = undefined; this.draw() }
+  }
+  add(t, v) {
+    this.points.push({ t, v })
+    while (this.points[0].t < t - KEEP) this.points.shift()
+  }
+  draw() {
+    const w = this.svg.clientWidth, h = 150, left = 44, bottom = h - 20, top = 8, right = w - 8
+    const now = this.points.length ? this.points.at(-1).t : 0
+    let max = Math.max(4, ...this.points.map(p => p.v))
+    const pow = 10 ** Math.floor(Math.log10(max))
+    max = [1, 2, 4, 6, 8, 10].map(m => m * pow).find(m => m >= max)
+    const x = t => right - (now - t) / KEEP * (right - left), y = v => bottom - v / max * (bottom - top)
+    const out = []
+    for (const v of [0, max / 2, max]) {
+      out.push(mark("line", { x1: left, x2: right, y1: y(v), y2: y(v), stroke: "var(--line)" }),
+        mark("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, short(v)))
+    }
+    out.push(mark("text", { x: left, y: h - 2 }, "2 min ago"), mark("text", { x: right, y: h - 2, "text-anchor": "end" }, "now"))
+    if (this.points.length) {
+      out.push(mark("polyline", { points: this.points.map(p => x(p.t).toFixed(1) + "," + y(p.v).toFixed(1)).join(" "),
+        fill: "none", stroke: "var(--mark)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }))
+      let p = this.points.at(-1)
+      if (this.at !== undefined) {
+        p = this.points.reduce((a, b) => Math.abs(x(b.t) - this.at) < Math.abs(x(a.t) - this.at) ? b : a)
+        out.push(mark("line", { x1: x(p.t), x2: x(p.t), y1: top, y2: bottom, stroke: "var(--soft)" }))
+        this.tip.textContent = whole(p.v) + " " + this.unit + ", " + this.when(p, now)
+      }
+      out.push(mark("circle", { cx: x(p.t), cy: y(p.v), r: 4, fill: "var(--mark)", stroke: "var(--card)", "stroke-width": 2 }))
+      this.tip.hidden = this.at === undefined
+      if (!this.tip.hidden) this.tip.style.left = Math.max(0, Math.min(w - this.tip.offsetWidth, x(p.t) - this.tip.offsetWidth / 2)) + "px"
+    }
+    this.svg.replaceChildren(...out)
+    if (this.table.open) this.rows.replaceChildren(...[...this.points].reverse().map(p =>
+      el("tr", {}, el("td", {}, this.when(p, now)), el("td", {}, whole(p.v)))))
+  }
+  when(p, now) { return p.t === now ? "now" : Math.round(now - p.t) + " s ago" }
+}
+
+const commands = new Chart("Commands per second", "commands/s")
+const syncs = new Chart("Log syncs per second", "syncs/s")
+
+function state(good, text) {
+  $("state").className = good ? "good" : "bad"
+  $("state").textContent = (good ? "✓ " : "✕ ") + text
+}
+
+function show(s) {
+  const db = s.db, stored = db.levels.reduce((n, l) => n + l.bytes, 0)
+  if (db.error) state(false, "Read-only: " + db.error)
+  else state(true, "Running")
+  $("about").textContent = "up " + span(s.uptime_seconds) + ", sync " + db.sync
+  const last = commands.points.at(-1)
+  $("tiles").replaceChildren(...[
+    ["Commands per second", last ? short(last.v) : "–"],
+    ["Clients", whole(s.clients)],
+    ["In tables on disk", bytes(stored)],
+    ["In the log", bytes(db.log_bytes)],
+  ].map(([name, v]) => el("div", { className: "card tile" }, el("span", { className: "soft" }, name), el("b", {}, v))))
+
+  const row = (tag, cells) => el("tr", {}, ...cells.map(([text, cls]) => el(tag, { className: cls || "" }, text)))
+  const deepest = db.levels.reduce((n, l, i) => l.tables ? i : n, 0) // empty levels below it are left out
+  const used = db.levels.map((l, i) => i === 0 ? l.tables / l.limit : l.bytes / l.limit)
+  $("levels").replaceChildren(row("th", [["Level"], ["Tables"], ["Size"], ["Entries", "wide"], ["Deletes", "wide"], ["Of its limit"], ["", "wide"]]),
+    ...db.levels.slice(0, deepest + 1).map((l, i) => {
+      const fill = el("i")
+      fill.style.width = Math.min(100, used[i] * 100) + "%"
+      return row("td", [[i], [whole(l.tables)], [bytes(l.bytes)], [whole(l.entries), "wide"], [whole(l.deletes), "wide"],
+        [Math.round(used[i] * 100) + "%"], [el("div", { className: "bar" }, fill), "wide"]])
+    }))
+
+  const reads = db.cache_hits + db.cache_misses
+  $("details").replaceChildren(...[
+    ["Commands", whole(s.commands)],
+    ["Commands that failed", whole(s.failed)],
+    ["Connections taken / refused", whole(s.accepted) + " / " + whole(s.refused)],
+    ["Batches written", whole(db.commits)],
+    ["Batches per log sync", db.syncs ? (db.commits / db.syncs).toFixed(1) : "–"],
+    ["Memory table", bytes(db.memtable_bytes) + " of " + bytes(db.memtable_limit)],
+    ["Memory tables flushed", whole(db.flushes)],
+    ["Compactions", whole(db.compactions)],
+    ["Table bytes written per byte received", db.user_bytes ? ((db.flushed_bytes + db.compacted_bytes) / db.user_bytes).toFixed(1) : "–"],
+    ["Time writers waited for compaction", (db.stall_time_ns / 1e9).toFixed(1) + " s"],
+    ["Block cache hits", reads ? Math.round(db.cache_hits / reads * 100) + "%" : "–"],
+    ["Writes recovered at start", whole(db.recovery.writes)],
+  ].map(([name, v]) => el("div", {}, el("dt", {}, name), el("dd", {}, v))))
+}
+
+let before
+async function poll() {
+  const late = new AbortController(), timer = setTimeout(() => late.abort(), 5000)
+  try {
+    const r = await fetch("stats.json", { signal: late.signal })
+    if (!r.ok) throw new Error("status " + r.status)
+    const s = await r.json(), t = performance.now() / 1000
+    if (before && s.commands < before.s.commands) { // the server was restarted
+      before = undefined
+      commands.points = []
+      syncs.points = []
+    }
+    if (before) {
+      const dt = t - before.t
+      commands.add(t, (s.commands - before.s.commands) / dt)
+      syncs.add(t, (s.db.syncs - before.s.db.syncs) / dt)
+    }
+    before = { s, t }
+    show(s)
+    commands.draw()
+    syncs.draw()
+  } catch (e) {
+    console.warn(e)
+    state(false, "No answer from the server; the figures are old")
+  }
+  clearTimeout(timer)
+  setTimeout(poll, 1000)
+}
+onresize = () => { commands.draw(); syncs.draw() }
+poll()
+</script>
+</html>

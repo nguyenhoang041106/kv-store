@@ -29,6 +29,7 @@ one command up to 256 MiB.
 | `CAS key old new` | 1 if the key held `old` and now holds `new`, otherwise 0 |
 | `RANGE start end [LIMIT n]` | array of key, value, key, value, ... in key order, from `start` (included) to `end` (excluded) |
 | `COMPACT` | `OK` when all tables have been merged into one level |
+| `BACKUP name` | `OK` when a copy of the database is in the directory `name` under the one given with `-backups` |
 | `INFO` | figures about the server as text |
 | `PING [text]`, `ECHO text`, `QUIT` | as usual |
 
@@ -39,6 +40,11 @@ because client programs send them when they connect.
 unless `LIMIT` says otherwise (up to 100,000), and ends early after about 8 MiB.
 To read on, start again at the last key plus one zero byte, until the reply is
 empty.
+
+`BACKUP` goes on while other clients read and write. The copy holds every write
+finished before the command and can be opened as a database (`kvd -dir`). On the
+same file system it shares unchanged files with the original through hard links,
+so copy it to another disk to be safe from a broken one. `kvctl check` verifies it.
 
 ## What a reply promises
 
@@ -61,3 +67,13 @@ told otherwise, and warns if other machines can reach it.
 The one-line form of commands that Redis also accepts is refused. A web page can
 make a browser send an HTTP request to a local port; with that form, lines in the
 request would be run as commands.
+
+## Status page
+
+`kvd -http 127.0.0.1:7380` also serves a page with figures about the server, and
+the same figures as JSON at `/stats.json`. It answers only `GET` and `HEAD`, shows
+no keys or values and cannot change anything. It is off unless asked for.
+
+The page must be opened by address (or `localhost`). A request that names another
+host is refused: otherwise a web page could point its own host name at the
+server's address and read the figures through a visitor's browser.

@@ -22,6 +22,7 @@ type Config struct {
 	Limits     resp.Limits   // of one command
 	WriteWait  time.Duration // how long a client may leave replies unread, default 1 minute
 	Log        *log.Logger   // default: discard
+	Backups    string        // where BACKUP puts its copies, default: no backups
 }
 
 // Server serves one database.
